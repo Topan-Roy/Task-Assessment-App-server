@@ -22,7 +22,12 @@ export const categoryController = {
         return;
       }
 
-      sendSuccess(res, 'Categories fetched successfully', result.data);
+      const data = result.data.map((cat: any) => ({
+        ...cat,
+        id: cat._id?.toString() || cat.id,
+      }));
+
+      sendSuccess(res, 'Categories fetched successfully', data);
     } catch (error) {
       next(error);
     }

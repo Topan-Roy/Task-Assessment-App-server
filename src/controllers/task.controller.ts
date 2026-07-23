@@ -24,7 +24,11 @@ export const taskController = {
         sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
-      sendSuccess(res, 'Tasks fetched successfully', result.data);
+      const data = result.data.map((task: any) => ({
+        ...task,
+        id: task._id?.toString() || task.id,
+      }));
+      sendSuccess(res, 'Tasks fetched successfully', data);
     } catch (error) {
       if (error instanceof ZodError) {
         sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
