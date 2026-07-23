@@ -55,7 +55,7 @@ export interface TaskQueryParams {
  */
 export interface CreateTaskInput {
   title: string;
-  description?: string;
+  description?: string | null;
   category_id: string;
   status?: TaskStatus;
   due_date: string;
@@ -66,7 +66,7 @@ export interface CreateTaskInput {
  */
 export interface UpdateTaskInput {
   title?: string;
-  description?: string;
+  description?: string | null;
   category_id?: string;
   status?: TaskStatus;
   due_date?: string;

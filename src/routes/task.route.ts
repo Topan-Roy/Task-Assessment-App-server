@@ -4,27 +4,22 @@ import { taskController } from '../controllers/task.controller';
 const router = Router();
 
 /**
- * Task Routes
- * All routes are prefixed with /tasks
+ * Task routes — all mounted at /api/v1/tasks
+ *
+ * GET    /          → list all tasks (filterable)
+ * POST   /          → create a task
+ * GET    /:id       → get one task
+ * PUT    /:id       → update a task
+ * DELETE /:id       → delete a task
  */
 
-// GET /tasks - Get all tasks with filtering, sorting, and search
-// Supports query params: category, status, search, sortBy, order
-router.get('/', taskController.getAll);
+// GET /tasks  |  POST /tasks
+router.get('/',    taskController.getAll);
+router.post('/',   taskController.create);
 
-// GET /tasks/:id - Get task by ID
-router.get('/:id', taskController.getById);
-
-// POST /tasks - Create a new task
-router.post('/', taskController.create);
-
-// PUT /tasks/:id - Update a task
-router.put('/:id', taskController.update);
-
-// PATCH /tasks/:id/status - Update only task status
-router.patch('/:id/status', taskController.updateStatus);
-
-// DELETE /tasks/:id - Delete a task
+// GET /tasks/:id  |  PUT /tasks/:id  |  DELETE /tasks/:id
+router.get('/:id',    taskController.getById);
+router.put('/:id',    taskController.update);
 router.delete('/:id', taskController.delete);
 
 export default router;

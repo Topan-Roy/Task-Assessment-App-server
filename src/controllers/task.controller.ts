@@ -1,58 +1,33 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { taskService } from '../services/task.service';
-import {
-  createTaskSchema,
-  updateTaskSchema,
-  updateTaskStatusSchema,
-  taskIdSchema,
-  taskQuerySchema,
-} from '../validators/task.validator';
+import { createTaskSchema, updateTaskSchema, taskIdParamSchema, getTasksQuerySchema } from '../validators/task.validator';
 import { sendSuccess, sendError } from '../utils/response';
 import { HTTP_STATUS } from '../constants';
-import { CreateTaskInput, UpdateTaskInput, TaskQueryParams, TaskStatus, Task, TaskWithCategory } from '../types';
+import { CreateTaskInput, UpdateTaskInput, TaskQueryParams } from '../types';
 
 /**
- * Transform MongoDB _id to id for frontend compatibility
- */
-const transformTask = (task: Task | TaskWithCategory | undefined): Task | TaskWithCategory | undefined => {
-  if (!task) return undefined;
-  return {
-    ...task,
-    id: (task as TaskWithCategory)._id?.toString() || task.id,
-  };
-};
-
-/**
- * Transform array of tasks
- */
-const transformTasks = (tasks: Task[] | TaskWithCategory[]): Task[] | TaskWithCategory[] => {
-  return tasks.map(t => transformTask(t) as TaskWithCategory);
-};
-
-/**
- * Task Controller - handles HTTP requests for tasks.
+ * Task Controller — handles HTTP layer only.
+ * Mirrors category.controller.ts pattern for consistency.
  */
 export const taskController = {
   /**
-   * GET /tasks - Get all tasks with filtering, sorting, and search
+   * GET /api/v1/tasks
    */
   async getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const params: TaskQueryParams = taskQuerySchema.parse(req.query);
+      const { query } = getTasksQuerySchema.parse({ query: req.query });
+      const filters: TaskQueryParams = query;
 
-      const result = await taskService.getAll(params);
-
+      const result = await taskService.getAll(filters);
       if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
-
-      const data = transformTasks(result.data || []);
-      sendSuccess(res, 'Tasks fetched successfully', data);
+      sendSuccess(res, 'Tasks fetched successfully', result.data);
     } catch (error) {
       if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
+        sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
         return;
       }
       next(error);
@@ -60,24 +35,23 @@ export const taskController = {
   },
 
   /**
-   * GET /tasks/:id - Get task by ID
+   * GET /api/v1/tasks/:id
    */
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = taskIdSchema.parse(req.params);
+      const { params } = taskIdParamSchema.parse({ params: req.params });
 
-      const result = await taskService.getById(id);
-
+      const result = await taskService.getById(params.id);
       if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
 
-      const data = transformTask(result.data);
+      const data = { ...result.data, id: result.data?._id?.toString() || result.data?.id };
       sendSuccess(res, 'Task fetched successfully', data);
     } catch (error) {
       if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
+        sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
         return;
       }
       next(error);
@@ -85,24 +59,24 @@ export const taskController = {
   },
 
   /**
-   * POST /tasks - Create a new task
+   * POST /api/v1/tasks
    */
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const input: CreateTaskInput = createTaskSchema.parse(req.body);
+      const { body } = createTaskSchema.parse({ body: req.body });
+      const input: CreateTaskInput = body;
 
       const result = await taskService.create(input);
-
       if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
 
-      const data = transformTask(result.data);
+      const data = { ...result.data, id: result.data?._id?.toString() || result.data?.id };
       sendSuccess(res, 'Task created successfully', data, HTTP_STATUS.CREATED);
     } catch (error) {
       if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
+        sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
         return;
       }
       next(error);
@@ -110,25 +84,24 @@ export const taskController = {
   },
 
   /**
-   * PUT /tasks/:id - Update a task
+   * PUT /api/v1/tasks/:id
    */
   async update(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = taskIdSchema.parse(req.params);
-      const input: UpdateTaskInput = updateTaskSchema.parse(req.body);
+      const { params, body } = updateTaskSchema.parse({ params: req.params, body: req.body });
+      const input: UpdateTaskInput = body;
 
-      const result = await taskService.update(id, input);
-
+      const result = await taskService.update(params.id, input);
       if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
 
-      const data = transformTask(result.data);
+      const data = { ...result.data, id: result.data?._id?.toString() || result.data?.id };
       sendSuccess(res, 'Task updated successfully', data);
     } catch (error) {
       if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
+        sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
         return;
       }
       next(error);
@@ -136,49 +109,22 @@ export const taskController = {
   },
 
   /**
-   * PATCH /tasks/:id/status - Update only task status
-   */
-  async updateStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const { id } = taskIdSchema.parse(req.params);
-      const { status } = updateTaskStatusSchema.parse(req.body);
-
-      const result = await taskService.updateStatus(id, status as TaskStatus);
-
-      if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
-        return;
-      }
-
-      const data = transformTask(result.data);
-      sendSuccess(res, 'Task status updated successfully', data);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
-        return;
-      }
-      next(error);
-    }
-  },
-
-  /**
-   * DELETE /tasks/:id - Delete a task
+   * DELETE /api/v1/tasks/:id
    */
   async delete(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = taskIdSchema.parse(req.params);
+      const { params } = taskIdParamSchema.parse({ params: req.params });
 
-      const result = await taskService.delete(id);
-
+      const result = await taskService.delete(params.id);
       if (!result.success) {
-        sendError(res, result.error, result.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        sendError(res, result.error, result.statusCode ?? HTTP_STATUS.INTERNAL_SERVER_ERROR);
         return;
       }
 
       sendSuccess(res, 'Task deleted successfully', undefined, HTTP_STATUS.NO_CONTENT);
     } catch (error) {
       if (error instanceof ZodError) {
-        sendError(res, error.errors[0].message, HTTP_STATUS.BAD_REQUEST);
+        sendError(res, error.issues[0].message, HTTP_STATUS.BAD_REQUEST);
         return;
       }
       next(error);
