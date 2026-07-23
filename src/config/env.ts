@@ -19,10 +19,6 @@ const envSchema = z.object({
 
   // MongoDB
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-
-  // JWT — optional now, required later when auth is enabled
-  JWT_SECRET: z.string().default('change_me_in_production'),
-  JWT_EXPIRES_IN: z.string().default('7d'),
 });
 
 // Parse and validate
